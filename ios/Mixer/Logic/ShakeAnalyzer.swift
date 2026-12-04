@@ -2,7 +2,7 @@ import Foundation
 import CoreGraphics
 
 /// One sampled video frame of body joints in Vision's normalized space (origin bottom-left, y up).
-struct PoseFrame: Hashable {
+struct PoseFrame {
     var time: Double
     var leftWrist: CGPoint?
     var rightWrist: CGPoint?
