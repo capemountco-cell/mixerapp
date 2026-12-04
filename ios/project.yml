@@ -1,0 +1,55 @@
+name: Mixer
+options:
+  bundleIdPrefix: com.capemount
+  deploymentTarget:
+    iOS: "17.0"
+  createIntermediateGroups: true
+  generateEmptyDirectories: true
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+    DEVELOPMENT_TEAM: ""
+targets:
+  Mixer:
+    type: application
+    platform: iOS
+    sources:
+      - path: Mixer
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.capemount.mixer
+        PRODUCT_NAME: Mixer
+        INFOPLIST_FILE: Mixer/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        TARGETED_DEVICE_FAMILY: "1"
+        SUPPORTS_MACCATALYST: NO
+        ENABLE_PREVIEWS: YES
+        CODE_SIGN_STYLE: Manual
+        CODE_SIGN_IDENTITY: ""
+  MixerTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: MixerTests
+    dependencies:
+      - target: Mixer
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: com.capemount.mixer.tests
+        CODE_SIGN_STYLE: Manual
+        CODE_SIGN_IDENTITY: ""
+schemes:
+  Mixer:
+    build:
+      targets:
+        Mixer: all
+        MixerTests: [test]
+    test:
+      gatherCoverageData: false
+      targets:
+        - MixerTests
