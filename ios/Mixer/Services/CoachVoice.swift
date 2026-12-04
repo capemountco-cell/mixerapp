@@ -264,7 +264,8 @@ final class CoachVoice: ObservableObject {
 
     final class ConverterBox: @unchecked Sendable {
         private let lock = NSLock()
-            private var output: AVAudioFormat?
+        private var converter: AVAudioConverter?
+        private var output: AVAudioFormat?
         func set(_ c: AVAudioConverter?, _ f: AVAudioFormat) { lock.lock(); converter = c; output = f; lock.unlock() }
         func get() -> (AVAudioConverter, AVAudioFormat)? {
             lock.lock(); defer { lock.unlock() }
