@@ -5,6 +5,7 @@ struct HomeView: View {
     @Binding var tab: AppTab
     @State private var category: DrinkCategory?
     @State private var showProfile = false
+    @State private var showSearch = false
 
     private var popular: [Recipe] {
         store.recipes.filter { category == nil || $0.category == category }
@@ -51,6 +52,14 @@ struct HomeView: View {
             .navigationDestination(for: UUID.self) { RecipeDetailView(recipeID: $0) }
             .refreshable { await store.sync() }
             .sheet(isPresented: $showProfile) { ProfileEditorView() }
+            .sheet(isPresented: $showSearch) { SearchView() }
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button { showSearch = true } label: { Image(systemName: "magnifyingglass") }
+                        .accessibilityLabel("Search and add specs")
+                }
+                ToolbarItem(placement: .topBarTrailing) { GameStatusBar() }
+            }
         }
     }
 
@@ -95,9 +104,9 @@ struct HomeView: View {
             Text("Train Tonight").font(.title3.bold())
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 12) {
-                    QuickAction(title: "Shake School", subtitle: "Record & get AI feedback", symbol: "video.fill") { tab = .train }
-                    QuickAction(title: "Rush Hour", subtitle: "Run a slammed bar", symbol: "timer") { tab = .play }
-                    QuickAction(title: "Spec Drill", subtitle: "Quiz the house menu", symbol: "rectangle.stack.fill") { tab = .play }
+                    QuickAction(title: "Shake School", subtitle: "Record & get AI feedback", symbol: "video.fill") { tab = .practice }
+                    QuickAction(title: "Rush Hour", subtitle: "Run a slammed bar", symbol: "timer") { tab = .practice }
+                    QuickAction(title: "Spec Drill", subtitle: "Quiz the house menu", symbol: "rectangle.stack.fill") { tab = .practice }
                 }
                 .padding(.vertical, 4)
             }

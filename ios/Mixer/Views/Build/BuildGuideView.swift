@@ -26,6 +26,7 @@ struct BuildGuideView: View {
     @State private var index = 0
     @State private var startedAt = Date()
     @State private var autoplay = false
+    @State private var finished = false
     @StateObject private var narrator = Narrator()
 
     private var steps: [BuildStep] { BuildPlanner.steps(for: recipe) }
@@ -167,6 +168,10 @@ struct BuildGuideView: View {
     private func go(_ i: Int, total: Int) {
         guard i >= 0, i < total, i != index else { return }
         index = i
+        if i == total - 1 && !finished {
+            finished = true
+            store.recordBuildWatched(recipe.id)
+        }
         startedAt = Date()
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
         speak(steps[i])

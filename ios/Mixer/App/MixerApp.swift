@@ -21,6 +21,7 @@ struct MixerApp: App {
         .onChange(of: scenePhase) { _, phase in
             switch phase {
             case .active:
+                store.refreshGame()
                 store.startPolling()
             case .background:
                 store.stopPolling()
@@ -69,6 +70,10 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         let info = response.notification.request.content.userInfo
         if let idString = info["recipeId"] as? String, let id = UUID(uuidString: idString) {
             await MainActor.run { AppStore.shared.openRecipeID = id }
+        } else if info["tab"] as? String == "league" {
+            await MainActor.run { AppStore.shared.openTab = .league }
+        } else if response.notification.request.identifier == "streak-reminder" {
+            await MainActor.run { AppStore.shared.openTab = .learn }
         }
     }
 }

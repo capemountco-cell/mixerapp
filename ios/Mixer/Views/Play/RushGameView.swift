@@ -3,6 +3,7 @@ import SwiftUI
 
 struct RushSetupView: View {
     @EnvironmentObject private var store: AppStore
+    var boss: PathNode? = nil
     @State private var level = 1
     @State private var referee = true
     @State private var playing = false
@@ -10,15 +11,28 @@ struct RushSetupView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
+                if let lvl = bossLevel {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Label("Unit test", systemImage: "flame.fill").font(.caption.weight(.heavy)).textCase(.uppercase).foregroundStyle(GameColor.flame)
+                        Text("Serve \(Boss.target(level: lvl)) drinks to pass").font(.title3.weight(.heavy))
+                        Text("Tonight's menu: \(bossMenu). Two extra drinks with no walkouts earns 3 stars.")
+                            .font(.subheadline).foregroundStyle(.secondary)
+                    }
+                    .padding(14)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(RoundedRectangle(cornerRadius: 16).fill(GameColor.flame.opacity(0.1)))
+                }
                 Text("Friday, 10 pm. The bar is filling up.").font(.title2.bold())
                 Text("Guests order from your house menu. Tap a ticket, grab the right bottles, then pick the method, glass and garnish, and serve. Perfect drinks served fast earn the biggest tips. Three walkouts and your shift is over.")
                     .foregroundStyle(.secondary)
+                if boss == nil {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Difficulty").font(.headline)
                     Picker("Level", selection: $level) {
                         ForEach(1...5, id: \.self) { Text(["Chill", "Steady", "Busy", "Slammed", "Chaos"][$0 - 1]).tag($0) }
                     }
                     .pickerStyle(.segmented)
+                }
                 }
                 Toggle(isOn: $referee) {
                     VStack(alignment: .leading) {
@@ -34,8 +48,18 @@ struct RushSetupView: View {
         }
         .navigationTitle("Rush Hour")
         .fullScreenCover(isPresented: $playing) {
-            RushGameView(level: level, referee: referee)
+            RushGameView(level: bossLevel ?? level, referee: referee, boss: boss)
         }
+    }
+
+    private var bossLevel: Int? {
+        if let boss, case .boss(let lvl, _) = boss.kind { return lvl }
+        return nil
+    }
+
+    private var bossMenu: String {
+        guard let boss, case .boss(_, let ids) = boss.kind else { return "" }
+        return ids.compactMap { store.recipe($0)?.name }.joined(separator: ", ")
     }
 }
 
@@ -109,11 +133,24 @@ struct RushGameView: View {
     @StateObject private var vm: RushViewModel
     @StateObject private var coach = CoachVoice()
     let referee: Bool
+    let boss: PathNode?
     @State private var recorded = false
+    @State private var bossStars = 0
 
-    init(level: Int, referee: Bool) {
-        _vm = StateObject(wrappedValue: RushViewModel(menu: AppStore.shared.recipes, level: level))
+    private var bossLevel: Int? {
+        if let boss, case .boss(let lvl, _) = boss.kind { return lvl }
+        return nil
+    }
+
+    init(level: Int, referee: Bool, boss: PathNode? = nil) {
+        var menu = AppStore.shared.recipes
+        if let boss, case .boss(_, let ids) = boss.kind {
+            let picked = menu.filter { ids.contains($0.id) }
+            if !picked.isEmpty { menu = picked }
+        }
+        _vm = StateObject(wrappedValue: RushViewModel(menu: menu, level: level))
         self.referee = referee
+        self.boss = boss
     }
 
     var body: some View {
@@ -272,6 +309,18 @@ struct RushGameView: View {
                 VStack { Text("\(e.perfect)").font(.title2.bold()); Text("perfect").font(.caption) }
                 VStack { Text("\(e.walkouts)").font(.title2.bold()); Text("walkouts").font(.caption) }
             }
+            if let lvl = bossLevel {
+                if bossStars > 0 {
+                    HStack(spacing: 4) {
+                        ForEach(0..<3, id: \.self) { i in
+                            Image(systemName: "star.fill").font(.title2).foregroundStyle(i < bossStars ? GameColor.tips : GameColor.locked)
+                        }
+                    }
+                    Text("Unit passed!").font(.headline).foregroundStyle(GameColor.correct)
+                } else {
+                    Text("You needed \(Boss.target(level: lvl)) drinks served. Try again.").font(.subheadline).foregroundStyle(.secondary)
+                }
+            }
             if e.score >= store.progress.bestRushScore && e.score > 0 {
                 Label("New personal best!", systemImage: "trophy.fill").foregroundStyle(.orange).font(.headline)
             }
@@ -282,7 +331,7 @@ struct RushGameView: View {
         .onAppear {
             guard !recorded else { return }
             recorded = true
-            store.recordRush(score: e.score)
+            bossStars = store.recordRush(score: e.score, served: e.served, walkouts: e.walkouts, boss: boss)
         }
     }
 }

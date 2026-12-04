@@ -93,3 +93,14 @@ on conflict (id) do nothing;
 
 create policy "mixer photos upload" on storage.objects for insert to anon, authenticated
   with check (bucket_id = 'mixer-photos' and public.mixer_team_exists((storage.foldername(name))[1]));
+
+-- Migration mixer_league_progress: weekly league and streaks for the gamified app.
+alter table public.mixer_members
+  add column if not exists total_xp int not null default 0 check (total_xp between 0 and 10000000),
+  add column if not exists weekly_xp int not null default 0 check (weekly_xp between 0 and 1000000),
+  add column if not exists xp_week date,
+  add column if not exists streak int not null default 0 check (streak between 0 and 100000),
+  add column if not exists level_title text;
+-- mixer_member_json now also returns total_xp, weekly_xp, xp_week, streak, level_title (so mixer_sync's members carry them).
+--   mixer_report_progress(p_token, p_total_xp, p_weekly_xp, p_week, p_streak, p_level_title) -> void
+--     Values are clamped; p_week must be within the last 8 days. Execute granted to anon, authenticated.

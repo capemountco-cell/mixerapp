@@ -171,7 +171,10 @@ struct PrepListView: View {
             }
             Section("Prep list") {
                 ForEach(lines) { line in
-                    Button { store.togglePrep(line.key) } label: {
+                    Button {
+                        store.togglePrep(line.key)
+                        if lines.allSatisfy({ store.prepChecked($0.key) }) { store.recordPrepDone() }
+                    } label: {
                         HStack(spacing: 12) {
                             Image(systemName: store.prepChecked(line.key) ? "checkmark.circle.fill" : "circle")
                                 .font(.title3).foregroundStyle(Theme.accent)

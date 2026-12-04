@@ -67,6 +67,8 @@ struct RecipeDetailView: View {
                         }
                         .buttonStyle(.plain)
                     }
+                    MasteryRow(box: store.progress.cards[recipe.id]?.box ?? 0,
+                               stars: store.game.stars("lesson-\(recipe.id.uuidString)"))
                     Button { showQuiz = true } label: { Label("Quiz me on this spec", systemImage: "rectangle.stack") }
                         .buttonStyle(SecondaryButtonStyle())
                     history(recipe)
@@ -184,5 +186,35 @@ struct RecipeDetailView: View {
         var s = "\(r.name)\n\(r.ingredients.map { "• \($0.amountText) \($0.name)" }.joined(separator: "\n"))"
         s += "\n\(r.method.title) · \(r.glass.title) · Garnish: \(r.garnish)\n— from Mixer"
         return s
+    }
+}
+
+/// How well this spec is learned: lesson stars on the path plus spaced-repetition level.
+struct MasteryRow: View {
+    let box: Int
+    let stars: Int
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: box >= 4 ? "crown.fill" : "crown").font(.title2).foregroundStyle(box >= 4 ? GameColor.tips : .secondary)
+            VStack(alignment: .leading, spacing: 6) {
+                Text(box >= 4 ? "Mastered" : box == 0 ? "Not learned yet" : "Learning").font(.headline)
+                HStack(spacing: 4) {
+                    ForEach(1...Leitner.maxBox, id: \.self) { i in
+                        Capsule().fill(i <= box ? AnyShapeStyle(Theme.gradient) : AnyShapeStyle(Color(.tertiarySystemFill))).frame(height: 8)
+                    }
+                }
+            }
+            if stars > 0 {
+                HStack(spacing: 2) {
+                    ForEach(0..<3, id: \.self) { i in
+                        Image(systemName: "star.fill").font(.caption).foregroundStyle(i < stars ? GameColor.tips : GameColor.locked)
+                    }
+                }
+                .accessibilityLabel("\(stars) of 3 lesson stars")
+            }
+        }
+        .padding(14)
+        .card()
     }
 }

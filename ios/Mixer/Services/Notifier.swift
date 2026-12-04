@@ -26,6 +26,41 @@ enum Notifier {
         UNUserNotificationCenter.current().add(request)
     }
 
+    static func postLeaguePass(name: String, emoji: String, theirXP: Int, myXP: Int) {
+        let content = UNMutableNotificationContent()
+        content.title = "\(emoji) \(name) just passed you in the league"
+        content.body = "They're on \(theirXP) XP this week, you're on \(myXP). One lesson could win it back."
+        content.sound = .default
+        content.threadIdentifier = "league"
+        content.userInfo = ["tab": "league"]
+        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "league-\(name)-\(theirXP)", content: content, trigger: nil))
+    }
+
+    /// One evening nudge to protect the streak. Moves to tomorrow once today's lesson is done.
+    static func scheduleStreakReminder(streak: Int, doneToday: Bool, goal: Int, now: Date = Date(), calendar: Calendar = .current) {
+        let center = UNUserNotificationCenter.current()
+        center.removePendingNotificationRequests(withIdentifiers: ["streak-reminder"])
+        let today = calendar.startOfDay(for: now)
+        var fire = calendar.date(byAdding: .hour, value: 19, to: today) ?? now
+        if doneToday || fire <= now {
+            let late = calendar.date(byAdding: .hour, value: 22, to: today) ?? now
+            if !doneToday && late > now { fire = late } else { fire = calendar.date(byAdding: .day, value: 1, to: fire) ?? fire }
+        }
+        let content = UNMutableNotificationContent()
+        if streak > 0 {
+            content.title = "🔥 Keep your \(streak)-day streak alive"
+            content.body = "A two-minute lesson keeps it lit. Your goal is \(goal) XP."
+        } else {
+            content.title = "🍸 Time for a quick lesson?"
+            content.body = "Learn a spec before your shift and start a streak."
+        }
+        content.sound = .default
+        content.threadIdentifier = "streak"
+        let comps = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: fire)
+        let trigger = UNCalendarNotificationTrigger(dateMatching: comps, repeats: false)
+        center.add(UNNotificationRequest(identifier: "streak-reminder", content: content, trigger: trigger))
+    }
+
     static func setBadge(_ n: Int) {
         UNUserNotificationCenter.current().setBadgeCount(n)
     }

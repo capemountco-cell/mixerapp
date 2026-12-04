@@ -1,15 +1,29 @@
 import SwiftUI
 
+/// Practice: everything outside the path that still earns XP, hearts and quest progress.
 struct TrainView: View {
     @EnvironmentObject private var store: AppStore
+    @Binding var tab: AppTab
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
-                    Text("Sharpen your craft, one skill at a time.").font(.subheadline).foregroundStyle(.secondary)
+                    QuestsCard()
 
-                    Text("Shake School").font(.title3.bold()).padding(.top, 4)
+                    Text("Games").font(.title3.bold()).padding(.top, 4)
+                    NavigationLink { StudyView(focus: nil) } label: {
+                        TrainRow(title: "Spec Drill", subtitle: "Review the specs you're shakiest on. Earns a heart back.",
+                                 symbol: "rectangle.stack.fill", reward: "+1 ❤️")
+                    }
+                    NavigationLink { RushSetupView() } label: {
+                        TrainRow(title: "Rush Hour", subtitle: "Run a slammed bar. Best: $\(store.progress.bestRushScore)", symbol: "timer", reward: "XP")
+                    }
+                    NavigationLink { CoachView(mode: .tutor) } label: {
+                        TrainRow(title: "Voice Quiz", subtitle: "Mixer Coach fires spec questions at you out loud", symbol: "waveform.circle.fill", reward: "XP")
+                    }
+
+                    Text("Shake School").font(.title3.bold()).padding(.top, 8)
                     NavigationLink { ShakeLessonView() } label: {
                         TrainRow(title: "Learn the hard shake", subtitle: "Watch the motion, then shake along to the beat", symbol: "figure.cooldown")
                     }
@@ -54,7 +68,8 @@ struct TrainView: View {
                 .padding(.horizontal, 20)
                 .padding(.bottom, 24)
             }
-            .navigationTitle("Train")
+            .navigationTitle("Practice")
+            .toolbar { ToolbarItem(placement: .topBarTrailing) { GameStatusBar() } }
         }
     }
 }
@@ -63,6 +78,7 @@ struct TrainRow: View {
     let title: String
     let subtitle: String
     let symbol: String
+    var reward: String? = nil
     var body: some View {
         HStack(spacing: 14) {
             Image(systemName: symbol).font(.title2).foregroundStyle(.white)
@@ -73,6 +89,11 @@ struct TrainRow: View {
                 Text(subtitle).font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
             }
             Spacer()
+            if let reward {
+                Text(reward).font(.caption.weight(.heavy)).foregroundStyle(GameColor.tips)
+                    .padding(.horizontal, 8).padding(.vertical, 4)
+                    .background(Capsule().fill(GameColor.tips.opacity(0.15)))
+            }
             Image(systemName: "chevron.right").foregroundStyle(.tertiary)
         }
         .padding(14)

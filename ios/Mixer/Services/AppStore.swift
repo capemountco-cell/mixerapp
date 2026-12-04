@@ -23,6 +23,35 @@ struct PersistedState: Codable {
     var prepDay: Date?
     var expectedDrinks: Int = 120
     var narrationOn = true
+    var game = GameState()
+}
+
+/// Tolerant decoding: a missing or changed field falls back to its default instead of wiping saved state.
+extension PersistedState {
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.init()
+        if let v = try? c.decodeIfPresent([Recipe].self, forKey: .recipes) { recipes = v }
+        if let v = try? c.decodeIfPresent(TeamSession.self, forKey: .session) { session = v }
+        if let v = try? c.decodeIfPresent([Member].self, forKey: .members) { members = v }
+        if let v = try? c.decodeIfPresent([RecipeChange].self, forKey: .changes) { changes = v }
+        if let v = try? c.decodeIfPresent([String: GarnishPhoto].self, forKey: .garnishPhotos) { garnishPhotos = v }
+        if let v = try? c.decodeIfPresent(StudyProgress.self, forKey: .progress) { progress = v }
+        if let v = try? c.decodeIfPresent(Set<UUID>.self, forKey: .favorites) { favorites = v }
+        if let v = try? c.decodeIfPresent(Date.self, forKey: .lastServerTime) { lastServerTime = v }
+        if let v = try? c.decodeIfPresent(Int.self, forKey: .lastNotifiedChangeID) { lastNotifiedChangeID = v }
+        if let v = try? c.decodeIfPresent(Int.self, forKey: .lastReadChangeID) { lastReadChangeID = v }
+        if let v = try? c.decodeIfPresent(String.self, forKey: .profileName) { profileName = v }
+        if let v = try? c.decodeIfPresent(String.self, forKey: .profileEmoji) { profileEmoji = v }
+        if let v = try? c.decodeIfPresent(String.self, forKey: .profileColor) { profileColor = v }
+        if let v = try? c.decodeIfPresent(Bool.self, forKey: .onboarded) { onboarded = v }
+        if let v = try? c.decodeIfPresent([ShakeAttempt].self, forKey: .shakeHistory) { shakeHistory = v }
+        if let v = try? c.decodeIfPresent([String: Bool].self, forKey: .prepChecked) { prepChecked = v }
+        if let v = try? c.decodeIfPresent(Date.self, forKey: .prepDay) { prepDay = v }
+        if let v = try? c.decodeIfPresent(Int.self, forKey: .expectedDrinks) { expectedDrinks = v }
+        if let v = try? c.decodeIfPresent(Bool.self, forKey: .narrationOn) { narrationOn = v }
+        if let v = try? c.decodeIfPresent(GameState.self, forKey: .game) { game = v }
+    }
 }
 
 struct ShakeAttempt: Codable, Hashable, Identifiable {
@@ -68,6 +97,9 @@ final class AppStore: ObservableObject {
     @Published var syncing = false
     @Published var lastError: String?
     @Published var openRecipeID: UUID?
+    @Published var toasts: [GameToast] = []
+    @Published var openTab: AppTab?
+    var progressTask: Task<Void, Never>?
 
     let client: SupabaseClient
     private let fileURL: URL
@@ -139,33 +171,14 @@ final class AppStore: ObservableObject {
         Notifier.setBadge(0)
     }
 
-    func recordAnswer(recipeID: UUID, correct: Bool, combo: Int) -> Int {
-        let pts = XP.points(correct: correct, combo: combo)
+    /// Spaced-repetition and accuracy bookkeeping for one answered question. XP is awarded per lesson or drill.
+    func recordAnswer(recipeID: UUID?, correct: Bool) {
         update { s in
-            s.progress.cards[recipeID] = Leitner.review(s.progress.cards[recipeID], correct: correct, now: Date())
-            s.progress.xp += pts
+            if let recipeID, s.recipes.contains(where: { $0.id == recipeID }) {
+                s.progress.cards[recipeID] = Leitner.review(s.progress.cards[recipeID], correct: correct, now: Date())
+            }
             s.progress.questionsAnswered += 1
             if correct { s.progress.questionsCorrect += 1 }
-            XP.registerStudy(&s.progress, now: Date())
-        }
-        return pts
-    }
-
-    func recordRush(score: Int) {
-        update { s in
-            s.progress.bestRushScore = max(s.progress.bestRushScore, score)
-            s.progress.xp += score / 4
-            XP.registerStudy(&s.progress, now: Date())
-        }
-    }
-
-    func recordShake(_ report: ShakeReport) {
-        update { s in
-            s.progress.bestShakeScore = max(s.progress.bestShakeScore, report.score)
-            s.progress.xp += report.score / 5
-            s.shakeHistory.insert(ShakeAttempt(date: Date(), score: report.score, source: report.metrics.source, headline: report.headline), at: 0)
-            s.shakeHistory = Array(s.shakeHistory.prefix(50))
-            XP.registerStudy(&s.progress, now: Date())
         }
     }
 
@@ -208,6 +221,8 @@ final class AppStore: ObservableObject {
         }
         _ = try? await client.rpcData("mixer_seed_recipes", ["p_token": token, "p_recipes": seeds])
         await sync(notify: false)
+        checkAchievements()
+        await reportProgress()
     }
 
     func joinTeam(code: String) async throws {
@@ -228,6 +243,8 @@ final class AppStore: ObservableObject {
         let maxID = state.changes.map(\.id).max() ?? 0
         update { s in s.lastNotifiedChangeID = maxID; s.lastReadChangeID = maxID }
         if state.recipes.isEmpty { update { $0.recipes = SeedData.recipes } }
+        checkAchievements()
+        await reportProgress()
     }
 
     func leaveTeam() async {
@@ -281,6 +298,7 @@ final class AppStore: ObservableObject {
             let payload = try await client.rpc("mixer_sync", params, as: SyncPayload.self)
             let me = payload.member.id
             let fresh = SyncMerge.toNotify(payload.changes, me: me, after: state.lastNotifiedChangeID)
+            let aheadBefore = leagueAhead()
             update { s in
                 s.recipes = SyncMerge.apply(payload.recipes, to: s.recipes)
                 s.members = payload.members
@@ -294,7 +312,9 @@ final class AppStore: ObservableObject {
             if notify {
                 for c in fresh.suffix(5) { Notifier.post(change: c, by: member(c.memberId)) }
                 if !fresh.isEmpty { Notifier.setBadge(unreadCount) }
+                notifyLeaguePasses(since: aheadBefore)
             }
+            updateLeagueSnapshot()
             lastError = nil
             return !fresh.isEmpty
         } catch {
@@ -330,6 +350,7 @@ final class AppStore: ObservableObject {
             r.updatedAt = Date()
             update { s in s.recipes = SyncMerge.apply([ServerRecipe(id: r.id, data: r, version: r.version, updatedBy: nil, updatedAt: Date(), deleted: false)], to: s.recipes) }
         }
+        recordSpecEdit()
     }
 
     func delete(recipe: Recipe) async throws {

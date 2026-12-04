@@ -2,6 +2,7 @@ import SwiftUI
 
 /// Animated demonstration of a proper hard shake, plus a shake-along metronome.
 struct ShakeLessonView: View {
+    @EnvironmentObject private var store: AppStore
     @State private var phase = 0
     @State private var shakeAlong = false
     @State private var shakeStart = Date()
@@ -80,7 +81,12 @@ struct ShakeLessonView: View {
                         Button("Stop") { shakeAlong = false }.buttonStyle(SecondaryButtonStyle()).frame(width: 110)
                     }
                     .onChange(of: ctx.date) { _, _ in
-                        if left > 0 { UIImpactFeedbackGenerator(style: .rigid).impactOccurred(intensity: 0.8) } else { shakeAlong = false }
+                        if left > 0 {
+                            UIImpactFeedbackGenerator(style: .rigid).impactOccurred(intensity: 0.8)
+                        } else {
+                            shakeAlong = false
+                            store.recordShakeAlong()
+                        }
                     }
                 }
             } else {

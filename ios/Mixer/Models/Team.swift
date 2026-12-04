@@ -13,6 +13,11 @@ struct Member: Codable, Hashable, Identifiable {
     var avatarColor: String
     var role: String
     var lastSeenAt: Date?
+    var totalXp: Int?
+    var weeklyXp: Int?
+    var xpWeek: String?
+    var streak: Int?
+    var levelTitle: String?
 
     var isManager: Bool { role == "manager" }
 }

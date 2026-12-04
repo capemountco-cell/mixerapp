@@ -7,6 +7,7 @@ struct CoachView: View {
     @State var mode: CoachVoice.Mode
     var context: String = "none"
     @State private var typed = ""
+    @State private var activeSince: Date?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -56,6 +57,14 @@ struct CoachView: View {
         .navigationTitle("Mixer Coach")
         .navigationBarTitleDisplayMode(.inline)
         .onDisappear { voice.stop() }
+        .onChange(of: voice.isActive) { _, active in
+            if active {
+                activeSince = Date()
+            } else if let since = activeSince {
+                activeSince = nil
+                store.recordCoachSession(seconds: Date().timeIntervalSince(since))
+            }
+        }
     }
 
     private var hint: String {
